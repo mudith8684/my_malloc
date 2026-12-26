@@ -1,51 +1,53 @@
-# my_malloc - Custom Memory Allocator in C
+# my_malloc — Custom Memory Allocator in C
 
 A learning project implementing a simplified dynamic memory allocator in C using Linux memory-management interfaces.
 
 The project explores how memory allocators obtain memory from the operating system, organize memory into blocks, allocate and release memory, handle fragmentation, and manage reallocation.
 
-The allocator uses a fixed-size memory pool obtained through `mmap()` and manages allocations internally using block metadata, first-fit allocation, block splitting, and coalescing.
+The allocator uses a fixed-size 64 KB memory pool obtained through `mmap()` and manages allocations internally using block metadata, first-fit allocation, block splitting, and coalescing.
+
+> **Project scope:** This is an educational allocator inspired by the standard C allocation API. It is not a drop-in replacement for the system allocator or intended for production use.
 
 ## 1. Project Overview
 
-The objective of this project is to understand the internal mechanics of dynamic memory allocation by implementing a simplified version of the standard C memory allocation API.
+The objective of this project is to understand the internal mechanics of dynamic memory allocation by implementing a simplified allocation API.
 
-The allocator provides four primary functions:
+The public API provides four primary allocation functions:
 
 | Function | Description |
 |---|---|
 | `my_malloc()` | Allocates a block of memory. |
 | `my_free()` | Marks an allocated block as available for reuse. |
-| `my_calloc()` | Allocates memory and initializes it to zero bytes. |
-| `my_realloc()` | Resizes an existing allocation while preserving its data. |
+| `my_calloc()` | Allocates memory and initializes the requested bytes to zero. |
+| `my_realloc()` | Resizes an existing allocation while preserving data. |
 
-Additional functionality:
+Additional functionality includes:
 
-- Memory alignment.
+- Alignment suitable for ordinary C object types (`_Alignof(max_align_t)`).
 - First-fit allocation.
 - Block splitting.
-- Block coalescing.
-- In-place reallocation.
+- Coalescing adjacent free blocks.
+- In-place reallocation when the following block is free and large enough.
 - Allocator state inspection.
-- Memory pool cleanup.
+- Memory-pool cleanup and reinitialization.
 
-**Current implementation:** A single fixed-size 64 KB memory pool.
+**Current implementation:** one fixed 64 KB memory pool per process, created on the first successful allocation and managed by a single linked list of all blocks.
 
 ## 2. Project Structure
 
 ```text
 my_malloc/
 │
-├── build/
+├── build/                         # Generated executables (not committed)
 │
 ├── examples/
-│   └── demo.c
+│   └── demo.c                     # Example application using the public API
 │
 ├── include/
-│   └── my_malloc.h
+│   └── my_malloc.h                # Public API declarations
 │
 ├── src/
-│   └── my_malloc.c
+│   └── my_malloc.c                # Allocator implementation
 │
 ├── tests/
 │   ├── mmap_test.c
@@ -57,19 +59,19 @@ my_malloc/
 │   ├── test_block_pool.c
 │   ├── test_calloc.c
 │   ├── test_cleanup.c
-│   ├── test_coalesce_order.c
 │   ├── test_coalesce.c
-│   ├── test_fragmentation_stress.c
+│   ├── test_coalesce_order.c
 │   ├── test_fragmentation.c
+│   ├── test_fragmentation_stress.c
 │   ├── test_free.c
 │   ├── test_maps.c
 │   ├── test_metadata.c
 │   ├── test_pages.c
 │   ├── test_pool.c
-│   ├── test_realloc_edges.c
-│   ├── test_realloc_inplace_split.c
-│   ├── test_realloc_inplace.c
 │   ├── test_realloc.c
+│   ├── test_realloc_edges.c
+│   ├── test_realloc_inplace.c
+│   ├── test_realloc_inplace_split.c
 │   ├── test_repeated.c
 │   └── test_split.c
 │
@@ -78,56 +80,41 @@ my_malloc/
 └── README.md
 ```
 
-### Directory descriptions
+### Directory and file descriptions
 
-**`include/`**
+#### `include/`
 
-Contains the public header file.
+Contains `my_malloc.h`, the public header. It declares the functions applications can call without exposing the allocator's internal block structure.
 
-`my_malloc.h` declares the allocator API:
+#### `src/`
 
-- `my_malloc()`
-- `my_free()`
-- `my_calloc()`
-- `my_realloc()`
-- `my_malloc_dump()`
-- `my_malloc_cleanup()`
+Contains `my_malloc.c`, which implements memory acquisition, metadata management, allocation, deallocation, splitting, coalescing, reallocation, diagnostics, and cleanup.
 
-**`src/`**
+#### `tests/`
 
-Contains the allocator implementation.
+Contains the exploratory experiments and allocator tests described in [Test Documentation](#4-test-documentation). The early experiments are intentionally retained: they show the steps used to understand Linux memory management and build the allocator incrementally.
 
-`my_malloc.c` implements memory acquisition, block metadata, allocation, deallocation, splitting, coalescing, reallocation, statistics and cleanup.
+#### `examples/`
 
-**`tests/`**
+Contains `demo.c`, a standalone example intended to demonstrate use of the public allocator API. The focused tests in `tests/` cover individual behaviors; the example is for application-level usage.
 
-Contains all experiments and functional tests developed throughout the project.
+#### `build/`
 
-The exploratory experiments are intentionally retained to document the progression from understanding Linux memory management to implementing the allocator.
+Contains executables generated by the Makefile. It is a build-output directory and should not be committed. `make clean` removes it, and the build targets recreate it when needed.
 
-**`examples/`**
+#### `Makefile`
 
-Contains `demo.c`, an application-level example demonstrating the public allocator API. 
+Automates compilation, execution of the registered tests, sanitizer builds, and cleanup.
 
-demo.c: A standalone demonstration of the allocator's public API, including zero-initialized allocation, reallocation, ordinary allocation, deallocation, allocator-state inspection and cleanup.
+#### `.gitignore`
 
-**`build/`**
-
-Contains generated executables produced by the Makefile. It can be regenerated using `make` and removed using `make clean`.
-
-**`Makefile`**
-
-Automates compilation, testing, sanitizer builds and cleanup.
-
-**`.gitignore`**
-
-Excludes generated executables and build artifacts from version control.
+Excludes generated binaries and build artifacts while leaving C source files and project documentation available to Git.
 
 ## 3. Allocator Architecture
 
 ### Memory acquisition
 
-The allocator obtains a fixed 64 KB memory region using Linux `mmap()`.
+The allocator obtains one 64 KB anonymous, private, read/write mapping using Linux `mmap()`:
 
 ```c
 mmap(
@@ -140,183 +127,223 @@ mmap(
 );
 ```
 
-The returned region is managed internally.
+The mapping is managed by the allocator until `my_malloc_cleanup()` releases it with `munmap()`.
 
 ### Block metadata
 
-Each block contains:
+Each block has a metadata structure conceptually containing:
 
 | Field | Purpose |
 |---|---|
-| `size` | Aligned usable capacity. |
-| `free` | Allocation status. |
-| `next` | Pointer to the next block. |
-| `requested_size` | Original requested allocation size. |
+| `size` | Aligned usable payload capacity of the block. |
+| `free` | Indicates whether the block is available. |
+| `next` | Points to the next block in the list. |
+| `requested_size` | Number of bytes requested by the application for the current allocation. |
 
-Conceptual layout:
+The metadata is stored inside the memory pool, before the user payload:
 
 ```text
-+----------------------+----------------------+
-| Block metadata       | User memory          |
-+----------------------+----------------------+
++---------------------------+---------------------------+
+| Block metadata / padding  | User payload              |
++---------------------------+---------------------------+
+^                           ^
+Block header                 Pointer returned to caller
 ```
 
-### Allocation strategy
+The allocator maintains one linked list containing **all** blocks, both allocated and free, in physical memory order. The `free` field determines whether a block can satisfy an allocation request. This is a block list, not a separate free-only list.
 
-The allocator uses first-fit searching to find the first available block large enough for a request.
+### Alignment
 
-Oversized blocks are split into allocated and free blocks.
+The allocator rounds payload sizes and metadata offsets up to `_Alignof(max_align_t)`. This is intended to satisfy the fundamental alignment requirements of ordinary C object types on the target platform.
 
-When adjacent blocks become free, coalescing merges them into larger blocks.
+### First-fit allocation
+
+`my_malloc()` traverses the block list from the beginning and selects the first free block with sufficient usable capacity.
+
+### Block splitting
+
+When a selected free block has enough spare capacity for another aligned header and a useful payload, the allocator splits it into an allocated block and a new free block.
+
+### Block coalescing
+
+When adjacent blocks are both free, `coalesce()` merges them. The absorbed block's header space becomes part of the preceding block's usable capacity, and the linked list is updated to skip the absorbed header.
 
 ### Reallocation
 
 `my_realloc()` supports:
 
-- Shrinking allocations without moving them.
-- Growing into an adjacent free block.
-- Splitting the remaining space after in-place growth.
-- Allocating a replacement block and copying data when necessary.
+- Returning the same pointer when the current capacity is sufficient.
+- Growing into the immediately following free block when the combined capacity is sufficient.
+- Splitting a useful remainder after in-place growth.
+- Allocating a replacement block, copying the preserved bytes, and freeing the old block when in-place growth is not possible.
 
 ## 4. Test Documentation
 
-All test source files are retained in the repository.
-
-They are divided into two groups.
+All test source files are retained in the repository. They are grouped below by purpose. The Makefile's `make test` and `make sanitize` targets run the registered allocator tests; the exploratory experiments are retained as source files and can be compiled individually.
 
 ### A. Operating-system and memory experiments
 
 | Test file | Purpose |
 |---|---|
-| `mmap_test.c` | Initial experiment with obtaining anonymous memory mappings through `mmap()`. |
+| `mmap_test.c` | Initial experiment obtaining an anonymous memory mapping with `mmap()`. |
 | `sbrk_test.c` | Investigates the traditional process heap boundary using `sbrk()`. |
-| `test_basic.c` | Tests basic memory mapping, reading, writing and releasing memory. |
-| `test_pages.c` | Investigates system page size and accesses individual pages in a mapping. |
-| `test_maps.c` | Inspects process virtual memory mappings through `/proc/PID/maps`. |
+| `test_basic.c` | Exercises basic memory mapping, reading, writing, and releasing a mapping. |
+| `test_pages.c` | Examines the system page size and accesses individual pages in a mapping. |
+| `test_maps.c` | Inspects a process's virtual memory mappings through `/proc/PID/maps`. |
 | `test_pool.c` | Creates a 64 KB memory pool and tests its first and last bytes. |
-| `test_metadata.c` | Experiments with structures, linked lists, structure sizes and padding. |
+| `test_metadata.c` | Experiments with block structures, linked lists, structure size, member offsets, and padding. |
 | `test_block_pool.c` | Places block metadata directly inside an OS-provided memory pool. |
-| `test_aligned_pool.c` | Investigates aligned metadata offsets and payload addresses. |
-| `test_split.c` | Demonstrates dividing a memory pool into two blocks with separate metadata. |
+| `test_aligned_pool.c` | Calculates an aligned metadata offset and checks the resulting payload address. |
+| `test_split.c` | Demonstrates splitting a pool region into two blocks with separate metadata. |
 
-These experiments establish the foundation for the allocator implementation.
+These experiments document the concepts used later in the allocator implementation. `sbrk()` is included as a learning experiment; the allocator itself uses `mmap()`.
 
 ### B. Allocator functionality and regression tests
 
 | Test file | Purpose |
 |---|---|
 | `test_allocator.c` | Tests basic allocation and multiple simultaneous allocations. |
-| `test_free.c` | Tests deallocation and reuse of previously allocated memory. |
-| `test_calloc.c` | Tests zero initialization and multiplication overflow protection. |
-| `test_realloc.c` | Tests growing and shrinking allocations, NULL pointers and zero-size requests. |
-| `test_realloc_edges.c` | Tests reallocation edge cases, address preservation and overflow handling. |
+| `test_free.c` | Tests deallocation and reuse of a previously allocated block. |
+| `test_calloc.c` | Tests zero initialization and multiplication-overflow rejection. |
+| `test_realloc.c` | Tests reallocation, including growth, shrinking, a `NULL` input pointer, and the project's zero-size policy. |
+| `test_realloc_edges.c` | Tests reallocation edge cases, preservation of existing data, and overflow rejection. |
 | `test_realloc_inplace.c` | Verifies growth into an adjacent free block without moving the allocation. |
-| `test_realloc_inplace_split.c` | Tests in-place growth that leaves enough space for a new free block. |
-| `test_coalesce.c` | Tests merging two adjacent free blocks. |
-| `test_coalesce_order.c` | Tests merging multiple blocks freed in a non-sequential order. |
-| `test_fragmentation.c` | Inspects allocator state before and after freeing selected blocks. |
-| `test_fragmentation_stress.c` | Demonstrates external fragmentation and recovery through coalescing. |
-| `test_repeated.c` | Tests repeated allocation, alternating deallocation, memory reuse and complete pool recovery. |
-| `test_alignment.c` | Verifies pointer alignment for several C data types. |
-| `test_cleanup.c` | Tests memory pool cleanup and successful allocator reinitialization. |
+| `test_realloc_inplace_split.c` | Tests in-place growth that leaves enough room to create a new free block. |
+| `test_coalesce.c` | Tests merging two adjacent free blocks and reusing the merged region. |
+| `test_coalesce_order.c` | Tests merging several adjacent blocks when they are freed in a non-sequential order. |
+| `test_fragmentation.c` | Inspects allocator state before and after selected blocks are freed. |
+| `test_fragmentation_stress.c` | Demonstrates external fragmentation and successful allocation after coalescing. |
+| `test_repeated.c` | Tests repeated allocation, alternating deallocation, reuse, and recovery of the pool. |
+| `test_alignment.c` | Checks returned pointer alignment for `char`, `int`, `double`, `long`, and `long double`. |
+| `test_cleanup.c` | Tests release of the memory pool and successful allocator reinitialization. |
 
 ## 5. Development Environment
 
-The project was developed using:
+The project is developed in a Fedora Linux environment running under Windows Subsystem for Linux (WSL), using VS Code.
 
 | Tool | Purpose |
 |---|---|
-| Windows with WSL | Hosting Linux |
-| Fedora Linux 45 | Development environment |
-| GCC | C compilation |
-| GDB | Debugging |
-| GNU Make | Build automation |
-| Git | Version control |
-| AddressSanitizer | Memory error detection |
-| UndefinedBehaviorSanitizer | Undefined behavior detection |
-| VS Code | Code editing |
+| Windows with WSL | Hosts the Linux development environment. |
+| Fedora Linux | Development and test environment. |
+| GCC | C compiler. |
+| GDB | Debugging. |
+| GNU Make | Build automation. |
+| Git | Version control. |
+| AddressSanitizer (ASan) | Detects many memory-access errors. |
+| UndefinedBehaviorSanitizer (UBSan) | Detects many forms of undefined behavior. |
+| VS Code | Code editing. |
 
-The allocator uses Linux-specific interfaces, particularly `mmap()` and `munmap()`. It is not intended to compile unchanged as a native Windows application.
+The implementation uses Linux-specific interfaces, particularly `mmap()` and `munmap()`. It is not intended to compile unchanged as a native Windows application.
 
 ## 6. Building the Project
 
-Clone the repository:
+### Requirements
+
+Install GCC, GNU Make, and the sanitizer runtime libraries in the Fedora environment. For example:
 
 ```bash
-git clone <repository-url>
-cd my_malloc
+sudo dnf install gcc make gdb libasan libubsan
 ```
 
-Build the registered test programs:
+### Build the registered tests
+
+From the repository root:
 
 ```bash
 make
 ```
 
-Run the registered test suite:
+The Makefile creates `build/` if necessary and places the registered test executables there.
+
+### Run the registered test suite
 
 ```bash
 make test
 ```
 
-Run sanitizer-enabled tests:
+### Run sanitizer-enabled tests
 
 ```bash
 make sanitize
 ```
 
-Remove generated binaries:
+### Remove generated build files
 
 ```bash
 make clean
 ```
 
-Rebuild:
+### Rebuild from a clean state
 
 ```bash
+make clean
 make
+make test
 ```
 
-Compiled executables are stored in `build/`.
-
-### Running an individual test
+### Run an individual registered test
 
 For example:
 
 ```bash
 ./build/test_allocator
-```
-
-```bash
 ./build/test_fragmentation_stress
 ```
 
-The early memory experiments are retained in `tests/` and can be compiled individually using GCC.
+### Compile an exploratory experiment individually
+
+The early experiments are retained in `tests/` but are not necessarily part of the Makefile's registered test targets. Compile one directly when you want to revisit it. For example:
+
+```bash
+gcc -std=c11 -Wall -Wextra -Wpedantic -g \
+    tests/mmap_test.c -o /tmp/mmap_test
+
+/tmp/mmap_test
+```
 
 ## 7. Sanitizer Testing
 
-The project supports AddressSanitizer and UndefinedBehaviorSanitizer.
+The sanitizer build uses:
 
-The Makefile uses:
-
-```bash
+```text
 -fsanitize=address,undefined
 -fno-omit-frame-pointer
 ```
 
-Run the sanitizer suite:
+Run the sanitizer suite with:
 
 ```bash
 make sanitize
 ```
 
-These tools help detect memory-access errors and undefined operations.
+AddressSanitizer and UndefinedBehaviorSanitizer can detect many memory-access errors and undefined operations. However, this allocator manages multiple internal blocks inside one larger `mmap()` region. Sanitizers do not automatically know every internal block boundary, so an access that crosses from one allocator block into another may remain inside the mapped region and escape ordinary ASan detection.
 
-**Note:** The allocator manages individual blocks inside one larger `mmap()` region. Sanitizers do not automatically understand every internal allocation boundary. Passing sanitizer tests does not prove that all allocator-specific memory errors have been eliminated.
+Passing sanitizer tests is useful evidence, but does not prove that every allocator-specific memory error has been eliminated. Explicit block-boundary, metadata-integrity, and invalid-operation tests are also important.
 
-Explicit boundary and metadata-integrity tests are also necessary.
+## 8. Recorded Test Results
 
-## 8. Public API Reference
+During development, the 14 registered functional test programs completed successfully with both the normal build and the combined ASan/UBSan build. The recorded runs produced no sanitizer diagnostics.
+
+The tested behaviors included:
+
+- Basic allocation and memory reuse.
+- Zero-initialized allocation and multiplication-overflow rejection.
+- Reallocation, data preservation, and in-place growth.
+- Block splitting and coalescing.
+- Alignment checks for several C data types.
+- Repeated allocation and deallocation.
+- Fragmentation and recovery after coalescing.
+- Memory-pool cleanup and reinitialization.
+
+These are development test results, not a claim of production-level correctness or exhaustive verification.
+
+## 9. Public API Reference
+
+Include the public header in applications:
+
+```c
+#include "my_malloc.h"
+```
 
 ### `my_malloc()`
 
@@ -324,11 +351,7 @@ Explicit boundary and metadata-integrity tests are also necessary.
 void *my_malloc(size_t size);
 ```
 
-Allocates a block of memory.
-
-Returns a pointer to usable memory or `NULL` if allocation fails.
-
-Zero-size requests return `NULL` in this implementation.
+Allocates a block of memory and returns a pointer to its payload, or `NULL` if the request cannot be satisfied. This implementation returns `NULL` for a zero-size request.
 
 ### `my_free()`
 
@@ -336,11 +359,7 @@ Zero-size requests return `NULL` in this implementation.
 void my_free(void *ptr);
 ```
 
-Marks a previously allocated block as available for reuse.
-
-Adjacent free blocks are coalesced.
-
-Passing `NULL` has no effect.
+Marks a valid allocation from this allocator as available for reuse and coalesces adjacent free blocks. Passing `NULL` has no effect.
 
 ### `my_calloc()`
 
@@ -348,11 +367,7 @@ Passing `NULL` has no effect.
 void *my_calloc(size_t count, size_t size);
 ```
 
-Allocates memory for an array and initializes the requested bytes to zero.
-
-Checks multiplication overflow before calculating the total allocation size.
-
-Returns `NULL` for zero-size requests or allocation failures.
+Allocates space for an array and initializes the requested bytes to zero. It checks for multiplication overflow before calculating `count * size`. This implementation returns `NULL` if either argument is zero.
 
 ### `my_realloc()`
 
@@ -360,13 +375,7 @@ Returns `NULL` for zero-size requests or allocation failures.
 void *my_realloc(void *ptr, size_t new_size);
 ```
 
-Resizes an existing allocation while preserving existing data.
-
-Supports shrinking, in-place growth into an adjacent free block, and allocation-copy-free reallocation.
-
-A NULL pointer behaves like a call to `my_malloc()`.
-
-A zero-size request frees the existing allocation and returns `NULL`, according to this project's chosen policy.
+Resizes an existing allocation while preserving up to the smaller of the old requested size and the new size. A `NULL` input pointer behaves like `my_malloc()`. A zero-size request frees the allocation and returns `NULL`, according to this project's chosen policy. If a nonzero resize fails, the original allocation remains valid.
 
 ### `my_malloc_dump()`
 
@@ -374,7 +383,7 @@ A zero-size request frees the existing allocation and returns `NULL`, according 
 void my_malloc_dump(void);
 ```
 
-Prints the allocator's block list, allocation statuses, block sizes and aggregate free and allocated payload sizes.
+Prints the block list, block addresses, capacities, allocation states, and aggregate free and allocated payload capacities.
 
 ### `my_malloc_cleanup()`
 
@@ -382,18 +391,21 @@ Prints the allocator's block list, allocation statuses, block sizes and aggregat
 void my_malloc_cleanup(void);
 ```
 
-Releases the complete memory mapping and resets the allocator's internal state.
+Releases the complete memory mapping and resets the allocator's internal state. Call this only after all outstanding allocations have been released; all pointers into the mapping become invalid after cleanup.
 
-Only call this function when there are no outstanding allocations in use.
+### Memory ownership and pointer validity
 
-## 9. Example Usage
+Pointers passed to `my_free()` and non-`NULL` pointers passed to `my_realloc()` must be pointers returned by this allocator and must still refer to live allocations. Using a pointer after it has been freed, freeing the same allocation twice, or passing an arbitrary or interior pointer is not supported. The implementation's exact-payload lookup is a defensive check for this educational project, not production-grade validation against arbitrary memory corruption.
+
+## 10. Example Usage
+
+The following illustrates the intended use of the public API:
 
 ```c
 #include <stdio.h>
 #include "my_malloc.h"
 
-int main(void)
-{
+int main(void) {
     int *numbers = my_calloc(5, sizeof(int));
 
     if (numbers == NULL) {
@@ -419,7 +431,6 @@ int main(void)
     numbers = resized;
 
     my_free(numbers);
-
     my_malloc_dump();
     my_malloc_cleanup();
 
@@ -427,44 +438,52 @@ int main(void)
 }
 ```
 
-Compile:
+Build the example:
 
 ```bash
+mkdir -p build
+
 gcc -std=c11 -Wall -Wextra -Wpedantic -g \
     -Iinclude \
     src/my_malloc.c examples/demo.c \
     -o build/demo
 ```
 
-## 10. Known Limitations
+Run it:
+
+```bash
+./build/demo
+```
+
+## 11. Known Limitations
 
 This is an educational allocator, not a production replacement for the standard C allocator.
 
 Current limitations:
 
-- One fixed 64 KB memory pool.
-- No automatic memory pool expansion.
-- No thread safety.
-- No dedicated free-list organization.
-- No production-grade protection against arbitrary invalid pointers or metadata corruption.
-- No individual block release to the operating system.
-- Linear first-fit search through the block list.
+- Uses one fixed 64 KB memory pool.
+- Does not automatically expand the pool when it is exhausted.
+- Is not thread-safe; concurrent calls can corrupt shared allocator state.
+- Maintains one list of all blocks rather than a dedicated free list.
+- Does not provide production-grade protection against arbitrary invalid pointers or metadata corruption.
+- Does not return individual freed blocks or pages to the operating system; the complete mapping is released by `my_malloc_cleanup()`.
+- Uses linear first-fit searching, so allocation search time grows with the number of blocks.
 
-## 11. Future Improvements
+## 12. Future Improvements
 
 Potential extensions include:
 
-- Multiple memory pools.
+- Multiple memory pools or arenas.
 - Dynamic pool expansion using additional `mmap()` regions.
-- Dedicated free-list organization.
-- Best-fit and other allocation strategies.
-- Stronger allocator integrity checks.
+- A dedicated free-list organization.
+- Alternative allocation strategies such as best-fit.
+- Stronger allocator-integrity checks and explicit block-boundary validation.
 - Thread safety.
-- More detailed fragmentation analysis.
+- More detailed fragmentation metrics.
 - Allocation performance benchmarks.
 - Improved allocator statistics.
 
-## 12. Learning Outcomes
+## 13. Learning Outcomes
 
 This project provided practical experience with:
 
@@ -476,16 +495,19 @@ This project provided practical experience with:
 - First-fit allocation.
 - Block splitting and coalescing.
 - Internal and external fragmentation.
-- Integer overflow protection.
+- Integer-overflow protection.
 - Memory ownership and lifetime.
 - Dynamic memory reallocation.
-- GCC, GDB, Make and Git.
+- GCC, GDB, Make, and Git.
 - AddressSanitizer and UndefinedBehaviorSanitizer.
 
 The primary objective was to understand how memory allocation works internally by implementing an allocator incrementally rather than relying on the standard library implementation.
 
+## 14. License
+
+No license has been specified yet. Add a `LICENSE` file before presenting the repository as open source or granting others permission to reuse, modify, or distribute the code.
+
 ---
 
-**Project:** `my_malloc` - Educational custom memory allocator in C.
-
-**Development environment:** Fedora Linux, GCC, GNU Make and VS Code.
+**Project:** `my_malloc` — educational custom memory allocator in C.  
+**Development environment:** Fedora Linux 45 under WSL, GCC, GNU Make, and VS Code.
