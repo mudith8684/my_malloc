@@ -1,7 +1,6 @@
 *.o
 *.out
 *.exe
-test_fragmentation
 demo
 build/
 sbrk_test
@@ -19,3 +18,4 @@ test_split
 test_free
 test_coalesce
 test_coalesce_order
+test_fragmentation
