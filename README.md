@@ -505,7 +505,8 @@ The primary objective was to understand how memory allocation works internally b
 
 ## 14. License
 
-No license has been specified yet. Add a `LICENSE` file before presenting the repository as open source or granting others permission to reuse, modify, or distribute the code.
+This project is licensed under the MIT License.
+See [LICENSE](LICENSE) for details.
 
 ---
 
