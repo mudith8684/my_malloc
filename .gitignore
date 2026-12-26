@@ -1,0 +1,11 @@
+*.o
+*.out
+*.exe
+test_free
+test_alignment
+test_fragmentation
+demo
+build/
+sbrk_test
+mmap_test
+test_basic
