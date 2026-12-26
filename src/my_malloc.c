@@ -108,3 +108,73 @@ void *my_malloc(size_t size) {
 
     return NULL;
 }
+
+void my_malloc_dump(void) {
+    struct block *current = free_list;
+    size_t total_free = 0;
+    size_t total_allocated = 0;
+    size_t block_count = 0;
+
+    printf("\n========== Allocator State ==========\n");
+    while (current != NULL) {
+        printf("Block %zu\n", block_count);
+        printf("  Address: %p\n", (void *)current);
+        printf("  Size:    %zu bytes\n", current->size);
+        printf("  Status:  %s\n", current->free ? "FREE" : "ALLOCATED");
+        printf("  Next:    %p\n", (void *)current->next);
+        if (current->free) {
+            total_free += current->size;
+        } else {
+            total_allocated += current->size;
+        }
+
+        block_count++;
+        current = current->next;
+    }
+
+    printf("\nTotal blocks: %zu\n", block_count);
+    printf("Free payload: %zu bytes\n", total_free);
+    printf("Allocated payload: %zu bytes\n", total_allocated);
+    printf("=====================================\n");
+}
+
+static void coalesce(void) {
+    size_t alignment = _Alignof(max_align_t);
+    size_t header_size = align_up(sizeof(struct block), alignment);
+    struct block *current = free_list;
+
+    while (current != NULL && current->next != NULL) {
+        struct block *next = current->next;
+        if (current->free && next->free) {
+            current->size += header_size + next->size; // Merge the next block into the current block
+            current->next = next->next; // Remove the next block from the linked list
+            // Don't advance yet, there might be another free block immediately after
+        } else {
+            current = current->next;
+        }
+    }
+}
+
+void my_free(void *ptr) {
+    if(ptr == NULL) {
+        return;
+    }
+
+    size_t alignment = _Alignof(max_align_t);
+    size_t header_size = align_up(sizeof(struct block), alignment);
+
+    struct block *current = free_list;
+
+    while(current != NULL) {
+        void *payload = (char *)current + header_size;
+        if(payload == ptr) {
+            if(current->free) {
+                return;
+            }
+            current->free = 1;
+            coalesce();
+            return;
+        }
+        current = current->next;
+    }
+}
