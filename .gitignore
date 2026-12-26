@@ -11,3 +11,4 @@ mmap_test
 test_basic
 test_pages
 test_maps
+test_pool
