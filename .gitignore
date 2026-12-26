@@ -9,3 +9,4 @@ build/
 sbrk_test
 mmap_test
 test_basic
+test_pages
