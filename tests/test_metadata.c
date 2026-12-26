@@ -21,5 +21,28 @@ int main(void) {
     for(struct block *current = &a; current != NULL; current = current->next) {
         printf("  block size: %zu\n", current->size);
     }
+    printf("\nStructure information:\n");
+
+    printf("sizeof(struct block): %zu\n",
+        sizeof(struct block));
+
+    printf("sizeof(size): %zu\n",
+        sizeof(a.size));
+
+    printf("sizeof(free): %zu\n",
+        sizeof(a.free));
+
+    printf("sizeof(next): %zu\n",
+        sizeof(a.next));
+
+    printf("Offset of size: %zu\n",
+       offsetof(struct block, size));
+
+    printf("Offset of free: %zu\n",
+        offsetof(struct block, free));
+
+    printf("Offset of next: %zu\n",
+        offsetof(struct block, next));
+
     return 0;
 }
