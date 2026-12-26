@@ -19,3 +19,7 @@ test_free
 test_coalesce
 test_coalesce_order
 test_fragmentation
+test_calloc
+test_realloc
+test_realloc
+test_realloc_edges
