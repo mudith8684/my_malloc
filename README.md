@@ -1,4 +1,4 @@
-# my_malloc — Custom Memory Allocator in C
+# my_malloc - Custom Memory Allocator in C
 
 A learning project implementing a simplified dynamic memory allocator in C using Linux memory-management interfaces.
 
@@ -510,5 +510,5 @@ See [LICENSE](LICENSE) for details.
 
 ---
 
-**Project:** `my_malloc` — educational custom memory allocator in C.  
+**Project:** `my_malloc` - educational custom memory allocator in C.  
 **Development environment:** Fedora Linux 45 under WSL, GCC, GNU Make, and VS Code.
