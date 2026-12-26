@@ -1,10 +1,16 @@
+# Object and compiled files
 *.o
 *.out
 *.exe
-demo
+
+# Build directory
 build/
+
+# Root-level generated executables and Sanitizer executables
+/demo
 /sbrk_test
 /mmap_test
+
 /test_basic
 /test_pages
 /test_maps
@@ -13,6 +19,7 @@ build/
 /test_block_pool
 /test_alignment
 /test_aligned_pool
+
 /test_allocator
 /test_split
 /test_free
@@ -20,6 +27,7 @@ build/
 /test_coalesce_order
 /test_fragmentation
 /test_calloc
+
 /test_realloc
 /test_realloc_edges
 /test_realloc_inplace

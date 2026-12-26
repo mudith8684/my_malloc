@@ -49,3 +49,10 @@ sanitize: $(SAN_TARGETS)
 
 $(BUILD_DIR)/san_%: src/my_malloc.c tests/%.c include/my_malloc.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CPPFLAGS) $(SAN_FLAGS) $< $(word 2,$^) -o $@
+
+.PHONY: demo
+
+demo: $(BUILD_DIR)/demo
+
+$(BUILD_DIR)/demo: src/my_malloc.c examples/demo.c include/my_malloc.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(CPPFLAGS) src/my_malloc.c examples/demo.c -o $@
