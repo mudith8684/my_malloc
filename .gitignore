@@ -27,3 +27,5 @@ test_realloc_inplace
 test_realloc_san
 test_alignment_san
 test_repeated_san
+test_fragmentation_stress
+test_cleanup

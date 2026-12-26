@@ -286,3 +286,17 @@ void my_free(void *ptr) {
         current = current->next;
     }
 }
+
+void my_malloc_cleanup(void) {
+    if (memory_pool == NULL) {
+        return;
+    }
+
+    if (munmap(memory_pool, POOL_SIZE) == -1) {
+        perror("munmap");
+        return;
+    }
+
+    memory_pool = NULL;
+    free_list = NULL;
+}
