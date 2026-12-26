@@ -26,3 +26,4 @@ test_realloc_edges
 test_realloc_inplace
 test_realloc_san
 test_alignment_san
+test_repeated_san
