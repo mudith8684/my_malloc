@@ -15,3 +15,5 @@ test_metadata
 test_block_pool
 test_alignment
 test_aligned_pool
+test_allocator
+test_split
