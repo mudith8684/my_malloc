@@ -13,6 +13,7 @@ TESTS = test_allocator \
         test_realloc \
         test_realloc_edges \
         test_realloc_inplace \
+		test_realloc_inplace_split \
         test_coalesce \
         test_coalesce_order \
         test_fragmentation \

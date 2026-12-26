@@ -18,7 +18,7 @@ struct block {
 static void *memory_pool = NULL;
 static struct block *free_list = NULL;
 
-size_t align_up(size_t size, size_t alignment) {
+static size_t align_up(size_t size, size_t alignment) {
     if(alignment == 0) {
         return size;
     }
@@ -41,6 +41,10 @@ size_t align_up(size_t size, size_t alignment) {
 static int allocator_init(void) {
     size_t alignment = _Alignof(max_align_t);
     size_t header_size = align_up(sizeof(struct block), alignment);
+
+    if (header_size == 0 || header_size >= POOL_SIZE) {
+        return -1;
+    }
 
     memory_pool = mmap(
         NULL,
@@ -181,6 +185,10 @@ void *my_realloc(void *ptr, size_t new_size) {
     struct block *target = NULL;
 
     size_t header_size = align_up(sizeof(struct block), alignment);
+
+    if (header_size == 0 || aligned_size == 0) {
+        return NULL;
+    }
 
     while (current != NULL) {
         void *payload = (char *)current + header_size;
