@@ -34,6 +34,7 @@ build/
 /test_realloc_san
 /test_alignment_san
 /test_repeated_san
+/test_repeated
 /test_fragmentation_stress
 /test_cleanup
 /test_realloc_inplace_split
